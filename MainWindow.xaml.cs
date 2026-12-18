@@ -420,7 +420,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Write("Errore inatteso: " + ex.Message);
-            MessageBox.Show(this, ex.Message, "Quieto", MessageBoxButton.OK, MessageBoxImage.Error);
+            Dialog.Show(this, "Qualcosa è andato storto", ex.Message, DialogKind.Error);
         }
         finally
         {
@@ -451,8 +451,7 @@ public partial class MainWindow : Window
         var failed = results.Where(r => !r.Ok).ToList();
         StatusLine.Text = failed.Count == 0 ? $"Fatto: {title}." : $"Problemi con: {title}. Vedi il registro.";
         if (failed.Count > 0)
-            MessageBox.Show(this, string.Join("\n\n", failed.Select(f => f.Message).Distinct()), "Quieto – non completato",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialog.Show(this, "Non completato", string.Join("\n\n", failed.Select(f => f.Message).Distinct()), DialogKind.Warning);
         return results;
     }
 
@@ -461,7 +460,7 @@ public partial class MainWindow : Window
     {
         if (_working || ((FrameworkElement)s).Tag is not TweakVm vm) return;
         if (vm.T.Warning is { } w && !IsDry &&
-            MessageBox.Show(this, w, vm.Name, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            !Dialog.Ask(this, vm.Name, w, "Applica", "Annulla", DialogKind.Warning)) return;
         await Go(vm.Name, new() { new WorkTask(Kinds.Apply, vm.T.Id) });
         if (!IsDry) await RefreshOne(vm);
     }
@@ -479,9 +478,9 @@ public partial class MainWindow : Window
         if (_working) return;
         var recs = _engine.State.Applied.Values.OrderByDescending(r => r.Order).ToList();
         var starts = _engine.State.Startup.OrderByDescending(kv => kv.Value.Order).ToList();
-        if (recs.Count + starts.Count == 0) { MessageBox.Show(this, "Non c'è niente da annullare: Quieto non ha modifiche attive.", "Quieto"); return; }
-        if (!IsDry && MessageBox.Show(this, $"Rimetto com'erano {recs.Count + starts.Count} impostazioni, dall'ultima alla prima. Continuare?",
-                "Annulla tutto", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (recs.Count + starts.Count == 0) { Dialog.Show(this, "Niente da annullare", "Quieto non ha modifiche attive.", DialogKind.Info); return; }
+        if (!IsDry && !Dialog.Ask(this, "Annulla tutto", $"Rimetto com'erano {recs.Count + starts.Count} impostazioni, dall'ultima alla prima.",
+                "Annulla tutto", "Lascia così", DialogKind.Question)) return;
         var all = recs.Select(r => (r.Order, Task: new WorkTask(Kinds.Revert, r.Id, r.Backups)))
             .Where(x => Catalog.Find(x.Task.Id) is not null)
             .Concat(starts.Select(kv => (kv.Value.Order, Task: new WorkTask(Kinds.StartupRestore, kv.Key, new() { kv.Value.Backup }))))
@@ -495,7 +494,7 @@ public partial class MainWindow : Window
     {
         if (_working || ((FrameworkElement)s).Tag is not ActionVm vm) return;
         if (vm.A.Confirm is { } c && !IsDry &&
-            MessageBox.Show(this, c, vm.Name, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            !Dialog.Ask(this, vm.Name, c, "Continua", "Annulla", DialogKind.Warning)) return;
         var res = await Go(vm.Name, new() { new WorkTask(Kinds.Action, vm.A.Id) });
         var r = res?.FirstOrDefault(x => x.Kind == Kinds.Action);
         if (r is null) return;
@@ -510,14 +509,14 @@ public partial class MainWindow : Window
     {
         if (_working) return;
         var res = await Go("Crea punto di ripristino", new() { new WorkTask(Kinds.Restore, "restore") });
-        if (res?.FirstOrDefault() is { Ok: true } r) MessageBox.Show(this, "Punto di ripristino creato: " + r.Message, "Quieto");
+        if (res?.FirstOrDefault() is { Ok: true } r) Dialog.Show(this, "Punto di ripristino creato", r.Message + "\n\nSe qualcosa va storto, puoi tornare a questo momento.", DialogKind.Success);
     }
 
     async void OnEnableRestore(object s, RoutedEventArgs e)
     {
         if (_working) return;
-        if (!IsDry && MessageBox.Show(this, "Accendo la Protezione sistema sul disco C:? Windows userà un po' di spazio per i punti di ripristino.",
-                "Quieto", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!IsDry && !Dialog.Ask(this, "Accendere la Protezione sistema?", "La accendo sul disco C:. Windows userà un po' di spazio per i punti di ripristino.",
+                "Accendi", "Annulla", DialogKind.Question)) return;
         await Go("Accendi Protezione sistema", new() { new WorkTask(Kinds.EnableRestore, "c") });
     }
 
@@ -531,23 +530,7 @@ public partial class MainWindow : Window
     }
 
     // ------------------------------------------------------------------ finestra di testo
-    void ShowText(string title, string text)
-    {
-        var box = new TextBox
-        {
-            Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas"),
-            FontSize = 12, Padding = new Thickness(16), BorderThickness = new Thickness(0),
-            Background = (Brush)FindResource("Card"), Foreground = (Brush)FindResource("Text"),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        };
-        var win = new Window
-        {
-            Title = title, Owner = this, Width = 760, Height = 480, Content = new Border { Child = box, Padding = new Thickness(12), Background = (Brush)FindResource("Bg") },
-            Background = (Brush)FindResource("Bg"), WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        };
-        win.SourceInitialized += (_, _) => LiveStats.DarkTitleBar(new WindowInteropHelper(win).Handle);
-        win.ShowDialog();
-    }
+    void ShowText(string title, string text) => Dialog.ShowText(this, title, text);
 
     // ------------------------------------------------------------------ guida BIOS (sola lettura)
     async void ShowBios()
@@ -681,15 +664,14 @@ public partial class MainWindow : Window
     {
         if (_release is null) return;
         var notes = string.IsNullOrWhiteSpace(_release.Notes) ? "(nessuna nota)" : _release.Notes;
-        MessageBox.Show(this, notes, $"Quieto v{_release.Version.ToString(3)} – novità", MessageBoxButton.OK, MessageBoxImage.Information);
+        Dialog.Show(this, $"Novità di Quieto v{_release.Version.ToString(3)}", notes, DialogKind.Info);
     }
 
     async void OnUpdate(object sender, RoutedEventArgs e)
     {
         if (_release is null) return;
-        if (MessageBox.Show(this,
-                $"Scarico Quieto v{_release.Version.ToString(3)} da GitHub, controllo che il file sia integro e riapro l'app.\n\nVuoi continuare?",
-                "Aggiorna Quieto", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!Dialog.Ask(this, $"Aggiornare a v{_release.Version.ToString(3)}?",
+                "Scarico la nuova versione da GitHub, controllo che il file sia integro e riapro l'app.", "Aggiorna ora", "Più tardi", DialogKind.Question)) return;
         UpdateBtn.IsEnabled = false;
         Busy.Visibility = Visibility.Visible;
         try
@@ -701,7 +683,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusLine.Text = "Aggiornamento non riuscito.";
-            MessageBox.Show(this, ex.Message, "Aggiorna Quieto", MessageBoxButton.OK, MessageBoxImage.Error);
+            Dialog.Show(this, "Aggiornamento non riuscito", ex.Message, DialogKind.Error);
             UpdateBtn.IsEnabled = true;
         }
         finally { Busy.Visibility = Visibility.Collapsed; }

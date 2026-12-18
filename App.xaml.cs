@@ -61,6 +61,17 @@ public partial class App : Application
         // --pagina "Nome": apre direttamente una sezione (utile per provare la grafica).
         var w = new MainWindow(e.Args.Length == 2 && e.Args[0] == "--pagina" ? e.Args[1] : null);
         w.Show();
+
+        // --prova-messaggi: mostra le finestre di messaggio una dopo l'altra. Non cambia niente nel PC.
+        if (e.Args.Length == 1 && e.Args[0] == "--prova-messaggi")
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+            {
+                Dialog.Show(w, "Punto di ripristino creato", "«Quieto - prima delle modifiche» (numero 42)\n\nSe qualcosa va storto, puoi tornare a questo momento.", DialogKind.Success);
+                Dialog.Ask(w, "Annulla tutto", "Rimetto com'erano 3 impostazioni, dall'ultima alla prima.", "Annulla tutto", "Lascia così");
+                Dialog.Ask(w, "Processore sempre pronto", "Il processore resta al massimo anche quando non serve: scalda di più.", "Applica", "Annulla", DialogKind.Warning);
+                Dialog.Show(w, "Aggiornamento non riuscito", "Esempio di errore: GitHub non risponde.", DialogKind.Error);
+                Dialog.ShowText(w, "Modalità prova – esempio", "▶ Creerei un punto di ripristino di Windows\n▶ Cambierei una chiave del registro");
+            });
     }
 }
 
