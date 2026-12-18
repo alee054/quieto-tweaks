@@ -31,6 +31,33 @@ public partial class App : Application
             Shutdown(SelfTest.Run(e.Args[1], e.Args.Length > 2 ? e.Args[2] : null));
             return;
         }
+        // --aggiorna: come il pulsante "Aggiorna ora", ma senza finestra. Scrive l'esito in aggiorna.txt.
+        if (e.Args.Length == 1 && e.Args[0] == "--aggiorna")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var outFile = Path.Combine(AppContext.BaseDirectory, "aggiorna.txt");
+            _ = Task.Run(async () =>
+            {
+                int code = 0;
+                void Step(string m) => File.AppendAllText(outFile, DateTime.Now.ToString("HH:mm:ss ") + m + Environment.NewLine);
+                try
+                {
+                    File.WriteAllText(outFile, "");
+                    Step($"Versione attuale {Updater.Current.ToString(3)}. Controllo GitHub…");
+                    var r = await Updater.CheckAsync();
+                    if (r is null) Step("Nessun aggiornamento.");
+                    else
+                    {
+                        Step($"Trovata {r.Version.ToString(3)}.");
+                        await Updater.PrepareAndRestartAsync(r, new Progress<string>(Step));
+                        Step("File pronto e controllato. Mi chiudo e lo script sostituisce l'exe.");
+                    }
+                }
+                catch (Exception ex) { Step("Errore: " + ex.Message); code = 1; }
+                Dispatcher.Invoke(() => Shutdown(code));
+            });
+            return;
+        }
         // --pagina "Nome": apre direttamente una sezione (utile per provare la grafica).
         var w = new MainWindow(e.Args.Length == 2 && e.Args[0] == "--pagina" ? e.Args[1] : null);
         w.Show();
