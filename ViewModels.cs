@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using Quieto.Core;
@@ -19,7 +19,8 @@ public abstract class Vm : INotifyPropertyChanged
     static readonly Brush Green = new SolidColorBrush(Color.FromRgb(0x5B, 0xD6, 0xB0));
     static readonly Brush Amber = new SolidColorBrush(Color.FromRgb(0xF2, 0xB7, 0x5B));
     static readonly Brush Grey = new SolidColorBrush(Color.FromRgb(0x8E, 0x9B, 0xAB));
-    protected static Brush RiskBrush(Risk r) => r == Risk.Basso ? Green : Amber;
+    static readonly Brush Red = new SolidColorBrush(Color.FromRgb(0xF2, 0x6B, 0x6B));
+    protected static Brush RiskBrush(Risk r) => r switch { Risk.Basso => Green, Risk.Medio => Amber, _ => Red };
     protected static Brush StatusBrush(StatusKind k) => k switch
     {
         StatusKind.Active => Green, StatusKind.Partial => Amber, _ => Grey,
@@ -92,6 +93,7 @@ public static class Glyphs
         Categories.Pulizia => "",
         Categories.Privacy => "",
         Categories.Servizi => "",
+        Categories.Avanzate => "\uE7BA",
         _ => "",
     };
 }

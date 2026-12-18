@@ -1,6 +1,6 @@
-﻿namespace Quieto.Core;
+namespace Quieto.Core;
 
-public enum Risk { Basso, Medio }
+public enum Risk { Basso, Medio, Alto }
 
 public static class Categories
 {
@@ -10,7 +10,8 @@ public static class Categories
     public const string Pulizia = "Pulizia";
     public const string Privacy = "Privacy";
     public const string Servizi = "Servizi in background";
-    public static readonly string[] All = { Prestazioni, Rete, Debloat, Pulizia, Privacy, Servizi };
+    public const string Avanzate = "Avanzate (rischio alto)";
+    public static readonly string[] All = { Prestazioni, Rete, Debloat, Pulizia, Privacy, Servizi, Avanzate };
 }
 
 /// <summary>Quello che una singola operazione vede nel sistema adesso.</summary>

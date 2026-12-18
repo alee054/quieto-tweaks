@@ -360,6 +360,30 @@
                 <!-- HOME -->
                 <ScrollViewer x:Name="HomePanel" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,0,12,24">
+                        <!-- Un clic: tutti i tweak consigliati per giocare -->
+                        <Border CornerRadius="14" Padding="22,18" Margin="0,0,12,12" BorderThickness="1" BorderBrush="{StaticResource Accent}">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#123029" Offset="0"/>
+                                    <GradientStop Color="#121419" Offset="0.7"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <DockPanel>
+                                <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,16,0" Width="48" Height="48" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE7FC;" Style="{StaticResource Icon}" FontSize="22" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                                </Border>
+                                <Button x:Name="OptimizeBtn" DockPanel.Dock="Right" Style="{StaticResource BtnPrimary}" Click="OnOptimize" VerticalAlignment="Center" Padding="22,10">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE945;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" Foreground="#06231B"/>
+                                        <TextBlock Text="Ottimizza ora"/>
+                                    </StackPanel>
+                                </Button>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Ottimizza per giocare" FontSize="18" FontWeight="SemiBold" FontFamily="{StaticResource UiDisplay}"/>
+                                    <TextBlock x:Name="OptimizeText" Text="Applica in un clic i tweak consigliati per il tuo PC." Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                         <UniformGrid Columns="3" Margin="0,0,0,0">
                             <Border Style="{StaticResource CardBox}" Margin="0,0,12,12">
                                 <StackPanel>

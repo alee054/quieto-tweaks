@@ -13,6 +13,11 @@ public static class Catalog
 {
     const RegistryValueKind DW = RegistryValueKind.DWord;
     const RegistryValueKind SZ = RegistryValueKind.String;
+    const RegistryValueKind BIN = RegistryValueKind.Binary;
+
+    const string AdvWarning = "Questo spegne una protezione di sicurezza di Windows. Il guadagno di velocità è quasi nullo e il PC diventa più esposto a programmi dannosi. Vuoi continuare lo stesso?";
+    static Tweak Adv(string id, string name, string desc, params Op[] ops) => new()
+    { Id = id, Category = Avanzate, Risk = Risk.Alto, After = "riavvio", Name = name, Description = desc, Warning = AdvWarning, Ops = ops };
 
     static RegValueOp Cu(string path, string name, int v) => new("HKCU", path, name, DW, v);
     static RegValueOp CuS(string path, string name, string v) => new("HKCU", path, name, SZ, v);
@@ -110,6 +115,98 @@ public static class Catalog
                 Name = "Spegni ibernazione",
                 Description = "Cancella il file di ibernazione e libera alcuni GB. Perdi l'«avvio rapido» di Windows.",
                 Ops = new Op[] { new HibernateOp() } },
+
+            // ----------------------------------------------------------------- Nuovi in 1.2 (ispirati ai tweak "premium" di EXM, scritti da zero)
+            new() { Id = "perf.pcieaspm", Category = Prestazioni, Risk = Risk.Basso,
+                Name = "Scheda video sempre collegata al massimo",
+                Description = "Con l'alimentatore collegato, il collegamento PCIe della scheda video non va in risparmio energetico. Evita piccoli ritardi quando la GPU si «risveglia».",
+                Ops = new Op[] { new PowerAcOp("501a4d13-42af-4429-9fd1-a8218c268e20", "ee12f906-d277-404b-b6da-e5fa1a576df5", 0, "risparmio energetico PCIe") } },
+
+            new() { Id = "perf.vsyncidle", Category = Prestazioni, Risk = Risk.Basso, After = "riavvio",
+                Name = "Niente pausa del sincronismo video",
+                Description = "Mette a 0 il tempo dopo cui Windows mette in pausa il sincronismo dello schermo. Impostazione non documentata: l'effetto, se c'è, è piccolo.",
+                Ops = new Op[] { Lm(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Scheduler", "VsyncIdleTimeout", 0) } },
+
+            new() { Id = "perf.nvpstate", Category = Prestazioni, Risk = Risk.Medio, After = "riavvio",
+                Name = "NVIDIA: frequenza sempre alta",
+                Description = "La scheda NVIDIA non scende ai clock bassi quando è poco usata. Frametime più regolari, ma consuma e scalda di più anche sul desktop.",
+                Warning = "La scheda video resterà sempre ai clock alti: più consumo, più calore e ventole più rumorose anche quando non giochi. Vuoi continuare?",
+                Ops = new Op[] { new MultiRegOp("Driver della scheda NVIDIA", () => RegTargets.ClassInstances(RegTargets.DisplayClass, "NVIDIA"), "DisableDynamicPstate", DW, 1) } },
+
+            new() { Id = "perf.nvpcilatency", Category = Prestazioni, Risk = Risk.Basso, After = "riavvio",
+                Name = "NVIDIA: latenza PCI standard",
+                Description = "Imposta il vecchio «timer di latenza PCI» del driver NVIDIA a 32. È un'impostazione storica: sulle schede moderne spesso non cambia niente.",
+                Ops = new Op[] { new MultiRegOp("Driver della scheda NVIDIA", () => RegTargets.ClassInstances(RegTargets.DisplayClass, "NVIDIA"), "PciLatencyTimerControl", DW, 0x20) } },
+
+            new() { Id = "perf.audioidle", Category = Prestazioni, Risk = Risk.Medio, After = "riavvio",
+                Name = "Audio sempre sveglio",
+                Description = "Le schede audio non vanno in riposo dopo qualche secondo di silenzio. Niente «click» o primo suono tagliato. Consuma un po' di più.",
+                Ops = new Op[] {
+                    new MultiRegOp("Dispositivi audio (PowerSettings)", () => RegTargets.ClassInstances(RegTargets.MediaClass, null, "PowerSettings"), "ConservationIdleTime", BIN, new byte[4]),
+                    new MultiRegOp("Dispositivi audio (PowerSettings)", () => RegTargets.ClassInstances(RegTargets.MediaClass, null, "PowerSettings"), "PerformanceIdleTime", BIN, new byte[4]),
+                    new MultiRegOp("Dispositivi audio (PowerSettings)", () => RegTargets.ClassInstances(RegTargets.MediaClass, null, "PowerSettings"), "IdlePowerState", BIN, new byte[4]) } },
+
+            new() { Id = "perf.usbdevices", Category = Prestazioni, Risk = Risk.Basso, After = "riavvio o ricollega i dispositivi",
+                Name = "Mouse, tastiera e controller USB sempre pronti",
+                Description = "Spegne il risparmio energetico dentro i singoli dispositivi USB collegati. Meno ritardi al primo movimento dopo una pausa.",
+                Ops = new Op[] {
+                    new MultiRegOp("Dispositivi USB", () => RegTargets.UsbDeviceParams("EnhancedPowerManagementEnabled"), "EnhancedPowerManagementEnabled", DW, 0),
+                    new MultiRegOp("Dispositivi USB", () => RegTargets.UsbDeviceParams("AllowIdleIrpInD3"), "AllowIdleIrpInD3", DW, 0) } },
+
+            new() { Id = "net.wifipower", Category = Rete, Risk = Risk.Basso,
+                Name = "Wi-Fi senza risparmio energetico",
+                Description = "Con l'alimentatore collegato, la scheda Wi-Fi resta alla massima potenza. Ping più stabile, meno cali di connessione.",
+                Ops = new Op[] { new PowerAcOp("19cbb8fa-5279-450e-9fac-8a3d5fedd0c1", "12bbebe6-58d6-4636-95bb-3217ef867c1a", 0, "risparmio energetico Wi-Fi") } },
+
+            new() { Id = "priv.autologgers", Category = Privacy, Risk = Risk.Basso, After = "riavvio",
+                Name = "Spegni i registri automatici di telemetria",
+                Description = "Ferma i «logger» che Windows avvia a ogni accensione per raccogliere dati di diagnostica e telemetria. I registri eventi normali restano.",
+                Ops = new Op[] { new MultiRegOp("Logger automatici di telemetria", () => RegTargets.Autologgers(
+                    "AutoLogger-Diagtrack-Listener", "Diagtrack-Listener", "SQMLogger", "Cellcore", "CloudExperienceHostOobe",
+                    "WiFiSession", "RadioMgr", "LwtNetLog", "Mellanox-Kernel", "ReFSLog"), "Start", DW, 0) } },
+
+            new() { Id = "priv.energy", Category = Privacy, Risk = Risk.Basso, After = "riavvio",
+                Name = "Niente stima dei consumi per app",
+                Description = "Windows smette di calcolare in sottofondo quanta energia usa ogni app. Su un PC fisso quei dati non servono.",
+                Ops = new Op[] {
+                    Lm(@"SYSTEM\CurrentControlSet\Control\Power", "EnergyEstimationEnabled", 0),
+                    Lm(@"SYSTEM\CurrentControlSet\Control\Power\EnergyEstimation\TaggedEnergy", "DisableTaggedEnergyLogging", 1),
+                    Lm(@"SYSTEM\CurrentControlSet\Control\Power\EnergyEstimation\TaggedEnergy", "TelemetryMaxApplication", 0),
+                    Lm(@"SYSTEM\CurrentControlSet\Control\Power\EnergyEstimation\TaggedEnergy", "TelemetryMaxTagPerApplication", 0) } },
+
+            new() { Id = "clean.storagesense", Category = Pulizia, Risk = Risk.Basso,
+                Name = "Sensore memoria spento",
+                Description = "Windows non cancella più da solo file temporanei e cestino in sottofondo. La pulizia la decidi tu.",
+                Ops = new Op[] { Cu(@"Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy", "01", 0) } },
+
+            new() { Id = "svc.driversearch", Category = Servizi, Risk = Risk.Medio,
+                Name = "Windows non cerca driver da solo",
+                Description = "Windows Update non cambia più i driver per conto suo. Utile se un aggiornamento automatico ti sostituisce il driver NVIDIA.",
+                Warning = "Da ora i driver (per esempio NVIDIA) li aggiorni tu, con l'app del produttore. Windows Update resta acceso per tutto il resto. Vuoi continuare?",
+                Ops = new Op[] { Lm(@"SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching", "SearchOrderConfig", 0) } },
+
+            // ----------------------------------------------------------------- Avanzate: spengono protezioni di sicurezza
+            Adv("adv.dyncode", "Consenti il codice dinamico",
+                "Spegne per tutto il sistema il blocco del codice generato al volo. Di solito su Windows è già spento: qui viene forzato a spento.",
+                new MitigationOp("DynamicCode", "BlockDynamicCode", "BlockDynamicCode", "blocco del codice dinamico")),
+            Adv("adv.extpoint", "Consenti i punti di estensione",
+                "Spegne il blocco delle DLL di estensione (hook, IME…) caricate nei programmi.",
+                new MitigationOp("ExtensionPoint", "DisableExtensionPoints", "DisableExtensionPoints", "blocco dei punti di estensione")),
+            Adv("adv.fonts", "Consenti i font non di sistema",
+                "Spegne il blocco dei font caricati da fuori dalla cartella Fonts di Windows.",
+                new MitigationOp("FontDisable", "DisableNonSystemFonts", "DisableNonSystemFonts", "blocco dei font non di sistema")),
+            Adv("adv.strict", "Spegni il controllo rigoroso degli handle",
+                "Windows non chiude più subito un programma che usa un handle non valido.",
+                new MitigationOp("StrictHandle", "Enable", "StrictHandle", "controllo rigoroso degli handle")),
+            Adv("adv.win32k", "Consenti le chiamate Win32k",
+                "Spegne il blocco delle chiamate di sistema grafiche Win32k.",
+                new MitigationOp("SystemCall", "DisableWin32kSystemCalls", "DisableWin32kSystemCalls", "blocco chiamate Win32k")),
+            Adv("adv.sehop", "Spegni SEHOP",
+                "Spegne la protezione della catena delle eccezioni (SEHOP) per tutti i programmi. Riguarda soprattutto i programmi a 32 bit.",
+                Lm(@"SYSTEM\CurrentControlSet\Control\Session Manager\kernel", "DisableExceptionChainValidation", 1)),
+            Adv("adv.tcpsec", "Spegni le protezioni TCP",
+                "Spegne la «Memory Pressure Protection» e i profili di sicurezza TCP. Servono contro alcuni attacchi di rete che riempiono la memoria.",
+                new TcpSecurityOp()),
 
             // ----------------------------------------------------------------- Rete
             new() { Id = "net.deliveryopt", Category = Rete, Risk = Risk.Basso,

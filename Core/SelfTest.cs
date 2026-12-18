@@ -45,7 +45,7 @@ public static class SelfTest
         // 2) Ogni tweak: applica + annulla.
         sb.AppendLine("## Tweak (applica → controlla → annulla → controlla)");
         sb.AppendLine("| Tweak | Prima | Dopo Applica | Dopo Annulla | Esito |\n|---|---|---|---|---|");
-        foreach (var t in Catalog.Tweaks.Where(x => only is null || x.Id.StartsWith(only)))
+        foreach (var t in Catalog.Tweaks.Where(x => only is null || only.Split(',').Any(p => x.Id.StartsWith(p))))
         {
             if (t.DesktopOnly && Sys.HasBattery()) { sb.AppendLine($"| {t.Name} | – | – | – | ⚪ saltato (batteria) |"); skip++; continue; }
             List<OpReading> r0;

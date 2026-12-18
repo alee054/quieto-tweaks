@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         [NavLog] = "Ogni modifica, annullamento ed errore, con data e ora.",
         [NavRestore] = "La tua rete di sicurezza.",
         [Categories.Servizi] = "Servizi di Windows che partono sempre ma servono di rado. Diventano «Manuale»: Windows li avvia solo se servono.",
+        [Categories.Avanzate] = "Tweak che spengono protezioni di sicurezza di Windows. Guadagno quasi nullo, rischio reale. Usali solo se sai cosa fai.",
         [NavStartup] = "Programmi che partono da soli con Windows. Spegnerli qui non li disinstalla: li apri tu quando ti servono.",
         [NavRam] = "Solo da leggere: chi usa la memoria adesso, raggruppato per programma. Quieto non chiude niente.",
         [NavBios] = "Solo da leggere: Quieto non cambia il BIOS. Le impostazioni le cambi tu, a mano, al riavvio.",
@@ -235,6 +236,46 @@ public partial class MainWindow : Window
         StatDry.Foreground = (Brush)FindResource(IsDry ? "Accent" : "Amber");
         StatDrySub.Text = IsDry ? "Modalità prova: i pulsanti mostrano solo un'anteprima" : "Modalità prova: le modifiche sono reali";
         BuildQuick();
+        UpdateOptimize();
+    }
+
+    // ------------------------------------------------------------------ "Ottimizza per giocare"
+    /// <summary>Tweak a rischio basso che aiutano davvero nei giochi. Niente rischio medio o alto.</summary>
+    static readonly string[] GameSet =
+    {
+        "perf.gamecapture", "perf.windowedgames", "perf.powerplan", "perf.pcieaspm", "perf.usbsuspend",
+        "perf.usbdevices", "perf.startupdelay", "net.wifipower", "priv.autologgers", "priv.energy",
+    };
+
+    List<TweakVm> GameTodo() => _tweaks.Where(t => GameSet.Contains(t.T.Id) && t.Status.CanApply).ToList();
+
+    void UpdateOptimize()
+    {
+        var known = _tweaks.Where(t => GameSet.Contains(t.T.Id) && t.Status.Kind != StatusKind.Unknown).ToList();
+        if (known.Count == 0) { OptimizeText.Text = "Applica in un clic i tweak consigliati per il tuo PC."; return; }
+        var avail = known.Count(t => t.Status.Kind != StatusKind.Unavailable);
+        var done = known.Count(t => t.Status.Kind == StatusKind.Active);
+        var todo = GameTodo().Count;
+        OptimizeText.Text = todo == 0
+            ? $"Fatto: tutti i {avail} tweak consigliati sono già attivi."
+            : $"{done} di {avail} tweak consigliati già attivi. Ne mancano {todo}: rischio basso, tutti annullabili.";
+        OptimizeBtn.IsEnabled = todo > 0;
+    }
+
+    async void OnOptimize(object s, RoutedEventArgs e)
+    {
+        if (_working) return;
+        var todo = GameTodo();
+        if (todo.Count == 0) { Dialog.Show(this, "Già ottimizzato", "Tutti i tweak consigliati sono già attivi.", DialogKind.Success); return; }
+        if (!IsDry && !Dialog.Ask(this, "Ottimizza per giocare",
+                $"Applico {todo.Count} tweak a rischio basso:\n\n" + string.Join("\n", todo.Select(t => "•  " + t.Name)) +
+                "\n\nPrima creo un punto di ripristino. Puoi annullare tutto quando vuoi.", "Ottimizza ora", "Annulla")) return;
+        var res = await Go("Ottimizza per giocare", todo.Select(t => new WorkTask(Kinds.Apply, t.T.Id)).ToList());
+        if (IsDry || res is null) return;
+        await RefreshAll();
+        var ok = res.Count(r => r.Kind == Kinds.Apply && r.Ok);
+        if (res.All(r => r.Ok))
+            Dialog.Show(this, "Fatto!", $"{ok} tweak applicati. Alcuni funzionano del tutto dopo il riavvio del PC.", DialogKind.Success);
     }
 
     void BuildQuick()

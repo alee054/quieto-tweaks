@@ -1,6 +1,6 @@
 # Copia Quieto nella VM di prova, lancia il test automatico come amministratore (utente "tester" della VM)
 # e riporta fuori il rapporto. Niente cartelle condivise: solo copia dentro e copia fuori.
-param([string]$Name = 'QuietoTest', [string]$Out = (Join-Path $PSScriptRoot '..\..\test'), [string]$Filter = '', [string]$Report = 'rapporto.md')
+param([string]$Exe = '', [string]$Name = 'QuietoTest', [string]$Out = (Join-Path $PSScriptRoot '..\..\test'), [string]$Filter = '', [string]$Report = 'rapporto.md')
 $ErrorActionPreference = 'Stop'
 $vbm = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
 $pwFile = "D:\VM\$Name-pw.txt"
@@ -9,7 +9,7 @@ $gc = @('guestcontrol', $Name, '--username', 'tester', '--passwordfile', $pwFile
 function G { & $vbm @gc @args; if ($LASTEXITCODE -ne 0) { throw "guestcontrol $($args -join ' ') -> $LASTEXITCODE" } }
 function Cmd([string]$c, [int]$t = 120) { & $vbm @gc run --timeout ($t * 1000) --exe 'C:\Windows\System32\cmd.exe' -- cmd.exe /c $c }
 
-$exe = Join-Path $PSScriptRoot '..\..\pubblicato\Quieto.exe'
+$exe = if ($Exe) { $Exe } else { Join-Path $PSScriptRoot '..\..\pubblicato\Quieto.exe' }
 Cmd 'if not exist C:\Quieto mkdir C:\Quieto' | Out-Null
 G copyto --target-directory 'C:\Quieto\' (Resolve-Path $exe).Path
 Cmd 'type C:\QuietoTestVM.txt & dir C:\Quieto'

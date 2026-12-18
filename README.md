@@ -21,7 +21,8 @@ Mettilo in una cartella tua (per esempio Documenti\Quieto), così può aggiornar
 ## Come è fatta
 | File | Cosa fa |
 |---|---|
-| `Core/Catalog.cs` | Elenco dei 74 tweak approvati (37 impostazioni + 37 app da rimuovere) |
+| `Core/Catalog.cs` | Elenco dei 98 tweak (impostazioni, app da rimuovere e, nella sezione «Avanzate», protezioni da spegnere a rischio alto) |
+| `Core/Ops2.cs` | Operazioni su più chiavi (dispositivi, logger), protezioni di sistema e TCP |
 | `Core/Actions.cs` | 16 azioni una tantum: pulizia e riparazione della rete |
 | `Core/Ops.cs` | Le modifiche elementari: registro, alimentazione, attività pianificate, app, scheda di rete. Ognuna sa leggere, salvare l'originale, applicare, rimettere |
 | `Core/Engine.cs` | Stato salvato, registro modifiche, modalità prova, richiesta dei permessi |
