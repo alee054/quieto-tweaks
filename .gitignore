@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+# Password dell utente di prova della VM: mai su GitHub
+tools/vm-credenziali.txt
+*-pw.txt

@@ -1,0 +1,507 @@
+<Window x:Class="Quieto.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Quieto"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        Title="Quieto" Width="1280" Height="800" MinWidth="900" MinHeight="580"
+        Background="{StaticResource Bg}" Icon="Assets/quieto.ico" WindowStartupLocation="CenterScreen"
+        SourceInitialized="OnSourceInitialized">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis"/>
+        <sys:Double x:Key="CardW">300</sys:Double>
+        <sys:Double x:Key="BiosW">460</sys:Double>
+        <sys:Double x:Key="FullW">900</sys:Double>
+
+        <!-- Interruttore "Dettagli" dentro le schede -->
+        <Style x:Key="DetailToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <TextBlock x:Name="chev" Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="10" Margin="0,1,6,0"
+                                       Foreground="{TemplateBinding Foreground}"/>
+                            <TextBlock Text="Dettagli" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="chev" Property="Text" Value="&#xE70D;"/>
+                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Scheda di un tweak -->
+        <DataTemplate DataType="{x:Type local:TweakVm}">
+            <Border Style="{StaticResource CardHoverBox}" Width="{DynamicResource CardW}" Margin="0,0,12,12" MinHeight="214">
+                <DockPanel>
+                    <!-- riga in alto: icona, nome, stato -->
+                    <DockPanel DockPanel.Dock="Top">
+                        <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border DockPanel.Dock="Right" CornerRadius="7" Padding="8,3" Background="{StaticResource AccentSoft}" VerticalAlignment="Top"
+                                Visibility="{Binding IsActive, Converter={StaticResource BoolVis}}" Margin="8,0,0,0">
+                            <TextBlock Text="Attivo" Foreground="{StaticResource Accent}" FontSize="11" FontWeight="SemiBold"/>
+                        </Border>
+                        <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <!-- riga in basso: dettagli e pulsanti -->
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+                        <ToggleButton x:Name="dt" Style="{StaticResource DetailToggle}" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+                        <Button Content="Applica" Style="{StaticResource BtnSmallPrimary}" Click="OnApply" Tag="{Binding}" IsEnabled="{Binding CanApply}"
+                                DockPanel.Dock="Right"/>
+                        <Button Content="Annulla" Style="{StaticResource BtnSmall}" Click="OnRevert" Tag="{Binding}" IsEnabled="{Binding CanRevert}"
+                                ToolTip="{Binding RevertTip}" ToolTipService.ShowOnDisabled="True" DockPanel.Dock="Right" Margin="0,0,8,0"/>
+                    </DockPanel>
+
+                    <StackPanel>
+                        <TextBlock Text="{Binding Description}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,10" FontSize="12.5" LineHeight="18"/>
+                        <WrapPanel>
+                            <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding RiskText}" Foreground="{Binding RiskColor}" FontSize="11"/></Border>
+                            <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding AdminText}" Foreground="{StaticResource Muted}" FontSize="11"/></Border>
+                            <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding AfterText}" Foreground="{StaticResource Muted}" FontSize="11"/></Border>
+                        </WrapPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <Ellipse Width="7" Height="7" Fill="{Binding StatusColor}" Margin="0,5,8,0" VerticalAlignment="Top"/>
+                            <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusColor}" FontSize="11.5" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <Border Visibility="{Binding IsChecked, ElementName=dt, Converter={StaticResource BoolVis}}" Background="{StaticResource Bg}"
+                                CornerRadius="8" Padding="10,8" Margin="0,10,0,0">
+                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                       FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Scheda di un'azione una tantum -->
+        <DataTemplate DataType="{x:Type local:ActionVm}">
+            <Border Style="{StaticResource CardHoverBox}" Width="{DynamicResource CardW}" Margin="0,0,12,12" MinHeight="214">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,12,0" Background="{StaticResource AmberSoft}">
+                            <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" Foreground="{StaticResource Amber}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border DockPanel.Dock="Right" CornerRadius="7" Padding="8,3" Background="{StaticResource Raised}" VerticalAlignment="Top" Margin="8,0,0,0">
+                            <TextBlock Text="Azione" Foreground="{StaticResource Muted}" FontSize="11"/>
+                        </Border>
+                        <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+                        <Button Content="Esegui" Style="{StaticResource BtnSmallPrimary}" Click="OnRunAction" Tag="{Binding}" IsEnabled="{Binding CanRun}"
+                                DockPanel.Dock="Right"/>
+                        <Button Content="Annulla" Style="{StaticResource BtnSmall}" IsEnabled="False" DockPanel.Dock="Right" Margin="0,0,8,0"
+                                ToolTip="{Binding RevertTip}" ToolTipService.ShowOnDisabled="True"/>
+                    </DockPanel>
+
+                    <StackPanel>
+                        <TextBlock Text="{Binding Description}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,10" FontSize="12.5" LineHeight="18"/>
+                        <WrapPanel>
+                            <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding RiskText}" Foreground="{Binding RiskColor}" FontSize="11"/></Border>
+                            <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding AdminText}" Foreground="{StaticResource Muted}" FontSize="11"/></Border>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Faint}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Avvio automatico: una voce -->
+        <DataTemplate DataType="{x:Type local:StartupVm}">
+            <Border Style="{StaticResource CardHoverBox}" Width="{DynamicResource BiosW}" Margin="0,0,12,12">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,12,0">
+                            <TextBlock Text="&#xE7E8;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="8,0,0,0" VerticalAlignment="Top">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="7" Height="7" Fill="{Binding StateColor}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding StateText}" Foreground="{Binding StateColor}" FontSize="11"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+                        <Button Content="{Binding ToggleText}" Style="{StaticResource BtnSmallPrimary}" Click="OnStartupToggle" Tag="{Binding}"
+                                IsEnabled="{Binding CanToggle}" DockPanel.Dock="Right"/>
+                        <Button Content="Annulla" Style="{StaticResource BtnSmall}" Click="OnStartupRestore" Tag="{Binding}" IsEnabled="{Binding CanRestore}"
+                                ToolTip="Rimette la voce com'era prima di Quieto" ToolTipService.ShowOnDisabled="True" DockPanel.Dock="Right" Margin="0,0,8,0"/>
+                    </DockPanel>
+                    <StackPanel>
+                        <Border Background="{StaticResource Bg}" CornerRadius="8" Padding="10,7" Margin="0,10,0,8">
+                            <TextBlock Text="{Binding Command}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="{StaticResource Muted}"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Command}"/>
+                        </Border>
+                        <WrapPanel>
+                            <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding Where}" Foreground="{StaticResource Muted}" FontSize="11"/></Border>
+                            <Border Style="{StaticResource Chip}" Visibility="{Binding HasRam, Converter={StaticResource BoolVis}}">
+                                <TextBlock Text="{Binding Ram}" Foreground="{StaticResource Amber}" FontSize="11"/>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- RAM: riepilogo -->
+        <DataTemplate DataType="{x:Type local:RamSummary}">
+            <Border Style="{StaticResource CardBox}" Width="{DynamicResource FullW}" Margin="0,0,12,12">
+                <DockPanel>
+                    <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,14,0" VerticalAlignment="Top">
+                        <TextBlock Text="&#xE9D9;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" FontFamily="{StaticResource UiDisplay}"/>
+                        <TextBlock Text="{Binding Text}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12.5" LineHeight="18" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- RAM: un programma -->
+        <DataTemplate DataType="{x:Type local:ProcVm}">
+            <Border Width="{DynamicResource FullW}" Margin="0,0,12,6" Padding="16,10" CornerRadius="10" Background="{StaticResource Card}"
+                    BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="320"/>
+                        <ColumnDefinition Width="90"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock FontSize="11.5" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Count, Mode=OneWay}" Foreground="{StaticResource Faint}"/>
+                            <Run Text="  ·  " Foreground="{StaticResource Faint}"/>
+                            <Run Text="{Binding Tag, Mode=OneWay}">
+                                <Run.Style>
+                                    <Style TargetType="Run">
+                                        <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsStartup}" Value="True"><Setter Property="Foreground" Value="{StaticResource Amber}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Run.Style>
+                            </Run>
+                        </TextBlock>
+                    </StackPanel>
+                    <Border Grid.Column="1" Height="6" CornerRadius="3" Background="{StaticResource Raised}" VerticalAlignment="Center" Margin="12,0">
+                        <Border Width="{Binding BarWidth}" HorizontalAlignment="Left" CornerRadius="3" Background="{StaticResource AccentGrad}" MaxWidth="296"/>
+                    </Border>
+                    <TextBlock Grid.Column="2" Text="{Binding Size}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Guida BIOS: titolo di gruppo -->
+        <DataTemplate DataType="{x:Type local:BiosHeader}">
+            <StackPanel Width="{DynamicResource FullW}" Margin="0,10,0,12" Orientation="Horizontal">
+                <Border Width="3" Height="16" CornerRadius="2" Background="{StaticResource Accent}" Margin="0,0,10,0"/>
+                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Guida BIOS: scheda di sola lettura -->
+        <DataTemplate DataType="{x:Type local:BiosVm}">
+            <Border Style="{StaticResource CardHoverBox}" Width="{DynamicResource BiosW}" Margin="0,0,12,12">
+                <StackPanel>
+                    <DockPanel>
+                        <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,12,0">
+                            <TextBlock Text="&#xE950;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="8,0,0,0" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding RiskText}" Foreground="{Binding RiskColor}" FontSize="11"/>
+                        </Border>
+                        <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding What}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,8" FontSize="12.5" LineHeight="18"/>
+                    <Border Background="{StaticResource Bg}" CornerRadius="8" Padding="10,8">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Where}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Where}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{StaticResource Muted}"/>
+                            <TextBlock Text="{Binding Value}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding Why}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0" LineHeight="17"/>
+                    <Border CornerRadius="8" Padding="10,7" Margin="0,10,0,0" Background="{StaticResource AccentSoft}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasState}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding State}" Foreground="{StaticResource Accent}" TextWrapping="Wrap" FontSize="12"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ Barra laterale ============ -->
+        <Border Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="20,22,16,18">
+                    <Border DockPanel.Dock="Right" CornerRadius="7" Padding="7,2" Background="{StaticResource AccentSoft}" VerticalAlignment="Center"
+                            Cursor="Hand" ToolTip="Clic: controlla se c'è una versione nuova" MouseLeftButtonUp="OnVersionClick">
+                        <TextBlock x:Name="VersionText" Text="v1.0" FontSize="11" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+                    </Border>
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="Assets/quieto.ico" Width="28" Height="28" Margin="0,0,10,0"/>
+                        <TextBlock Text="Quieto" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource UiDisplay}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Modalità prova -->
+                <Border DockPanel.Dock="Bottom" Margin="12,8,12,14" Style="{StaticResource CardBox}" Padding="14,12" x:Name="DryCard">
+                    <StackPanel>
+                        <CheckBox x:Name="DryRun" IsChecked="True" Style="{StaticResource Switch}" Checked="OnDryChanged" Unchecked="OnDryChanged">
+                            <TextBlock Text="Modalità prova" FontWeight="SemiBold" FontSize="13"/>
+                        </CheckBox>
+                        <TextBlock x:Name="DryHint" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,6,0,0" LineHeight="15"/>
+                        <Border Height="1" Background="{StaticResource Line}" Margin="0,10,0,8"/>
+                        <DockPanel>
+                            <TextBlock x:Name="AdminIcon" Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="12" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                            <TextBlock x:Name="AdminInfo" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Faint}" LineHeight="15"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Aggiornamento disponibile -->
+                <Border DockPanel.Dock="Bottom" Margin="12,8,12,0" Style="{StaticResource CardBox}" Padding="14,12"
+                        x:Name="UpdateCard" Visibility="Collapsed" BorderBrush="{StaticResource Accent}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="14" Foreground="{StaticResource Accent}" Margin="0,1,8,0"/>
+                            <TextBlock x:Name="UpdateTitle" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,6,0,8" LineHeight="15"/>
+                        <Button x:Name="UpdateBtn" Content="Aggiorna ora" Style="{StaticResource BtnSmallPrimary}" HorizontalAlignment="Left" Click="OnUpdate"/>
+                        <Button x:Name="UpdateNotes" Content="Cosa c'è di nuovo" Style="{StaticResource BtnLink}" HorizontalAlignment="Left" Margin="0,6,0,0" Click="OnUpdateNotes"/>
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="NavHost"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ Contenuto ============ -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- intestazione -->
+            <DockPanel Margin="32,26,32,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="RefreshBtn" Style="{StaticResource Btn}" Click="OnRefresh" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" Foreground="{StaticResource Text}"/>
+                            <TextBlock Text="Aggiorna stato"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="UndoAllBtn" Style="{StaticResource BtnPrimary}" Click="OnUndoAll"
+                            ToolTip="Rimette com'erano tutte le impostazioni cambiate da Quieto">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7A7;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" Foreground="#06231B"/>
+                            <TextBlock Text="Annulla tutto" Foreground="#06231B"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Name="SectionTitle" FontSize="26" FontWeight="Bold" FontFamily="{StaticResource UiDisplay}"/>
+                    <TextBlock x:Name="SectionHint" Foreground="{StaticResource Muted}" Margin="0,4,16,0" TextWrapping="Wrap" FontSize="13"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- barra filtri (solo pagine dei tweak) -->
+            <DockPanel x:Name="Toolbar" Grid.Row="1" Margin="32,20,32,0">
+                <TextBox x:Name="SearchBox" Style="{StaticResource Search}" Width="240" DockPanel.Dock="Left" TextChanged="OnSearch"/>
+                <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <RadioButton x:Name="FAll" Style="{StaticResource FilterPill}" GroupName="f" IsChecked="True" Checked="OnFilter" Tag="all"/>
+                    <RadioButton x:Name="FOn" Style="{StaticResource FilterPill}" GroupName="f" Checked="OnFilter" Tag="on"/>
+                    <RadioButton x:Name="FOff" Style="{StaticResource FilterPill}" GroupName="f" Checked="OnFilter" Tag="off"/>
+                    <RadioButton x:Name="FAct" Style="{StaticResource FilterPill}" GroupName="f" Checked="OnFilter" Tag="act"/>
+                </StackPanel>
+            </DockPanel>
+
+            <Grid Grid.Row="2" Margin="32,18,20,0">
+                <!-- HOME -->
+                <ScrollViewer x:Name="HomePanel" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,24">
+                        <UniformGrid Columns="3" Margin="0,0,0,0">
+                            <Border Style="{StaticResource CardBox}" Margin="0,0,12,12">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,10,0">
+                                            <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                                        </Border>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource BtnSmall}" Content="Registro" Click="OnGoLog" VerticalAlignment="Center"/>
+                                        <TextBlock/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="StatActive" Text="0" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource UiDisplay}" Margin="0,18,0,4"/>
+                                    <TextBlock Text="Modifiche di Quieto attive" Foreground="{StaticResource Muted}" FontSize="12"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardBox}" Margin="0,0,12,12">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,10,0">
+                                            <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                                        </Border>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource BtnSmall}" Content="Ripristino" Click="OnGoRestore" VerticalAlignment="Center"/>
+                                        <TextBlock/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="StatRestore" Text="—" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource UiDisplay}" Margin="0,18,0,4"/>
+                                    <TextBlock Text="Ultimo punto di ripristino" Foreground="{StaticResource Muted}" FontSize="12"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardBox}" Margin="0,0,12,12">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Border Style="{StaticResource IconTile}" DockPanel.Dock="Left" Margin="0,0,10,0">
+                                            <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="StatDry" Text="Accesa" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource UiDisplay}" Margin="0,18,0,4"/>
+                                    <TextBlock x:Name="StatDrySub" Text="Modalità prova" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="*" MinWidth="260"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- grafico CPU / RAM -->
+                            <Border Style="{StaticResource CardBox}" Margin="0,0,12,12">
+                                <DockPanel>
+                                    <DockPanel DockPanel.Dock="Top">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <RadioButton x:Name="ChartCpu" Content="CPU" Style="{StaticResource FilterPill}" GroupName="chart" IsChecked="True" Checked="OnChartMode"/>
+                                            <RadioButton x:Name="ChartRam" Content="RAM" Style="{StaticResource FilterPill}" GroupName="chart" Checked="OnChartMode" Margin="0"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock x:Name="ChartTitle" Text="Processore" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="ChartNow" Text="—" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <TextBlock DockPanel.Dock="Bottom" Text="Ultimi 60 secondi · solo lettura" Foreground="{StaticResource Faint}" FontSize="11" Margin="0,8,0,0"/>
+                                    <Canvas x:Name="Chart" Height="190" Margin="0,16,0,0" ClipToBounds="True" SizeChanged="OnChartSize"/>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- primi passi -->
+                            <Border Grid.Column="1" Style="{StaticResource CardBox}" Margin="0,0,12,12">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                        <TextBlock Text="&#xE762;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Primi passi" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="QuickList"/>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+
+                        <TextBlock Text="Categorie" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,12"/>
+                        <WrapPanel x:Name="CatTiles"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ELENCO (tweak, azioni, guida BIOS) -->
+                <ScrollViewer x:Name="ListPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" SizeChanged="OnListSize">
+                    <StackPanel Margin="0,0,0,24">
+                        <ItemsControl x:Name="Items">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock x:Name="EmptyText" Text="Nessun risultato con questi filtri." Foreground="{StaticResource Faint}"
+                                   Margin="0,30,0,0" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- REGISTRO -->
+                <DockPanel x:Name="LogPanel" Visibility="Collapsed" Margin="0,0,12,0">
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,18">
+                        <Button Content="Apri il file del registro" Style="{StaticResource Btn}" Click="OnOpenLog"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource CardBox}" Padding="4">
+                        <TextBox x:Name="LogBox" IsReadOnly="True" Background="Transparent" Foreground="{StaticResource Text}"
+                                 BorderThickness="0" FontFamily="Cascadia Mono, Consolas" FontSize="12" Padding="12"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
+                    </Border>
+                </DockPanel>
+
+                <!-- RIPRISTINO -->
+                <ScrollViewer x:Name="RestorePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,24" MaxWidth="900" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBox}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource IconTile}" Margin="0,0,12,0">
+                                        <TextBlock Text="&#xEA18;" Style="{StaticResource Icon}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="Come ti protegge Quieto" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel x:Name="RestoreSteps" Margin="0,14,0,0"/>
+                                <Border CornerRadius="8" Padding="10,7" Margin="0,12,0,0" Background="{StaticResource AccentSoft}">
+                                    <TextBlock x:Name="LastRestore" Foreground="{StaticResource Accent}" FontSize="12"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <WrapPanel>
+                            <Button Content="Crea un punto di ripristino adesso" Style="{StaticResource BtnPrimary}" Click="OnCreateRestore" Margin="0,0,8,8"/>
+                            <Button Content="Accendi Protezione sistema su C:" Style="{StaticResource Btn}" Click="OnEnableRestore" Margin="0,0,8,8"/>
+                            <Button Content="Apri Ripristino configurazione di sistema" Style="{StaticResource Btn}" Click="OnOpenRstrui" Margin="0,0,8,8"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- barra di stato -->
+            <Border Grid.Row="3" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="32,9" Background="{StaticResource Side}">
+                <DockPanel>
+                    <ProgressBar x:Name="Busy" DockPanel.Dock="Right" Width="140" Height="3" IsIndeterminate="True" Visibility="Collapsed"
+                                 Foreground="{StaticResource Accent}" Background="{StaticResource Line}" BorderThickness="0" VerticalAlignment="Center"/>
+                    <Ellipse Width="6" Height="6" Fill="{StaticResource Accent}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatusLine" Foreground="{StaticResource Muted}" FontSize="12" Text="Pronto."/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
